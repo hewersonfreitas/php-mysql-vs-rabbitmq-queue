@@ -11,7 +11,6 @@ final readonly class OrderTable
 {
     // One statement per 500 rows keeps packets small and avoids one trip per order.
     private const BLOCK_SIZE = 500;
-    private const STATUSES = ['paid', 'shipped', 'delivered'];
 
     public function __construct(private mysqli $connection)
     {
@@ -25,12 +24,8 @@ final readonly class OrderTable
         $this->connection->query('TRUNCATE TABLE orders');
 
         foreach (array_chunk(range(1, $count), self::BLOCK_SIZE) as $ids) {
-            $values = [];
-            foreach ($ids as $id) {
-                array_push($values, $id, self::STATUSES[$id % count(self::STATUSES)]);
-            }
-            $rows = implode(', ', array_fill(0, count($ids), '(?, ?)'));
-            $this->connection->execute_query("INSERT INTO orders (id, status) VALUES $rows", $values);
+            $rows = implode(', ', array_fill(0, count($ids), '(?)'));
+            $this->connection->execute_query("INSERT INTO orders (id) VALUES $rows", $ids);
         }
     }
 

@@ -34,10 +34,12 @@ final class MigrationTest extends TestCase
                 'Applying 001_create_orders.sql',
                 'Applying 002_create_queue_messages.sql',
                 'Applying 003_create_notifications.sql',
+                'Applying 004_drop_order_status.sql',
             ],
             $this->migrate()
         );
         $this->assertSame(['notifications', 'orders', 'queue_messages', 'schema_migrations'], $this->tables());
+        $this->assertSame(['id'], $this->columnsOfOrders());
     }
 
     public function testSecondRunChangesNothing(): void
@@ -92,5 +94,13 @@ final class MigrationTest extends TestCase
     private function tables(): array
     {
         return array_column($this->connection->query('SHOW TABLES')->fetch_all(), 0);
+    }
+
+    /**
+     * @return string[]
+     */
+    private function columnsOfOrders(): array
+    {
+        return array_column($this->connection->query('SHOW COLUMNS FROM orders')->fetch_all(), 0);
     }
 }
