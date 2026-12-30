@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: make up
+      - run: make test
+      # Small runs: they prove that the numbers add up, not how fast the queues are.
+      - run: make benchmark-mysql ORDERS=1000
+      - run: make benchmark-rabbitmq ORDERS=1000
