@@ -1,0 +1,5 @@
+CREATE TABLE orders (
+    id BIGINT UNSIGNED NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB;

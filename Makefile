@@ -11,6 +11,7 @@ up: .env
 	docker compose build php
 	docker compose up -d --wait mysql rabbitmq
 	docker compose run --rm -T php composer install --no-interaction
+	docker compose run --rm -T php php bin/migrate.php
 
 .env:
 	cp .env.example .env

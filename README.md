@@ -15,7 +15,7 @@ RabbitMQ was about 30% faster in this test. It makes sense when several systems 
 You need Docker with Compose, and Make.
 
 ```sh
-make up                   # build the image, start MySQL and RabbitMQ, install dependencies
+make up                   # build the image, start MySQL and RabbitMQ, install dependencies, create the tables
 make test                 # all tests, against the real MySQL and RabbitMQ
 make benchmark-mysql      # 100,000 orders through the MySQL queue
 make benchmark-rabbitmq   # 100,000 orders through RabbitMQ
@@ -61,6 +61,7 @@ If a worker dies between the two steps, RabbitMQ delivers the message again alth
 - `src/Worker`: the worker loop, the simulated sender and the retry rule.
 - `src/Storage`: the SQL for orders and notifications.
 - `bin/worker.php`: one worker. `bin/benchmark.php`: one complete run.
+- `database/migrations`: one numbered SQL file per change. `bin/migrate.php` applies the missing ones and records them in `schema_migrations`.
 
 ## Results
 
@@ -90,6 +91,7 @@ Measured on 29 December 2026 with `make benchmark-mysql` and `make benchmark-rab
 
 Limits of the code:
 
+- The benchmark empties its tables, and the tests also drop and recreate them. Run them through `make`, which uses the project's own database, never with the credentials of another one.
 - No queue can make the external call part of the transaction. A worker that dies after sending and before saving sends again.
 - Each RabbitMQ delay needs its own queue, so only known delays are accepted. Since version 4.3, quorum queues also have a built-in delayed retry, but with this protocol the delay can only grow in equal steps.
 - By default, RabbitMQ gives up on a message after more than 20 failed deliveries, such as a worker that dies while holding it. The MySQL table has no such limit: a message that always kills its worker would come back forever.
