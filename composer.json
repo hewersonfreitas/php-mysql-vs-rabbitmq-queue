@@ -1,0 +1,27 @@
+{
+    "name": "hewersonfreitas/php-mysql-vs-rabbitmq-queue",
+    "description": "A MySQL table queue compared with RabbitMQ under the same workload, in plain PHP",
+    "type": "project",
+    "require": {
+        "php": ">=8.4.1",
+        "ext-mysqli": "*",
+        "ext-pcntl": "*",
+        "php-amqplib/php-amqplib": "^3.8"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^13.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "OrderQueue\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "OrderQueue\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
