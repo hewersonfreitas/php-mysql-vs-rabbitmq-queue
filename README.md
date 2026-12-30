@@ -24,6 +24,28 @@ make down                 # stop and delete everything
 
 For a quick run: `make benchmark-mysql ORDERS=1000`.
 
+## The path of a message
+
+```mermaid
+flowchart TD
+    O["Orders"] -->|one message per order| Q[("Queue: MySQL table or RabbitMQ")]
+    Q --> R["Worker reserves one message"]
+    R --> S{"Send the notification"}
+    S -->|sent| C["complete: save the result, then remove the message"]
+    C --> N[("notifications table")]
+    S -->|temporary failure| P{"Was it the 4th attempt?"}
+    S -->|permanent failure| D[("Dead messages")]
+    P -->|no| W["retryLater: attempt + 1, hidden for a delay"]
+    P -->|yes| D
+    W -->|delay ends| Q
+    R -.->|worker dies: the message comes back| Q
+    R -.->|invalid message, RabbitMQ only| D
+```
+
+When a worker dies, the message comes back after the 30-second reservation ends in MySQL, or as soon as the connection closes in RabbitMQ. In MySQL, saving the result and removing the message are one transaction. In RabbitMQ they are two steps.
+
+With RabbitMQ, this code uses extra queues for two of these steps. A message that must wait goes to a queue where it expires after the delay (a TTL), and RabbitMQ then moves it back to the main queue. A message that the worker gives up on is refused, and RabbitMQ moves it to `orders.dead`, where it stays for inspection.
+
 ## How it works
 
 Each order of a fictitious shop becomes one message, and each message becomes one notification. Sending is simulated. The order id decides the result, so both queues face the same failures:
@@ -55,13 +77,17 @@ If a worker dies between the two steps, RabbitMQ delivers the message again alth
 
 `testWorkerDyingBetweenSaveAndConfirm` kills a worker at that exact point: the count is 0 for MySQL and 1 for RabbitMQ.
 
-### Where to look
+## Reading order
 
-- `src/Queue`: the contract and the two queues. Compare `complete()` in both.
-- `src/Worker`: the worker loop, the simulated sender and the retry rule.
-- `src/Storage`: the SQL for orders and notifications.
-- `bin/worker.php`: one worker. `bin/benchmark.php`: one complete run.
-- `database/migrations`: one numbered SQL file per change. `bin/migrate.php` applies the missing ones and records them in `schema_migrations`.
+1. [`Worker.php`](src/Worker/Worker.php): the loop that takes a message, sends it, and decides what to do next.
+2. [`NotificationSender.php`](src/Worker/NotificationSender.php): the simulated call, with the same failures for both queues.
+3. [`RetryPolicy.php`](src/Worker/RetryPolicy.php): how long to wait, and when to give up.
+4. [`QueueInterface.php`](src/Queue/QueueInterface.php): what both queues must do.
+5. [`MysqlQueue.php`](src/Queue/MysqlQueue.php): the queue as a table. Start with `reserve()` and `complete()`.
+6. [`RabbitMqQueue.php`](src/Queue/RabbitMqQueue.php): the same methods with a broker. Compare `complete()` in both.
+7. [`QueueTestCase.php`](tests/Integration/QueueTestCase.php): the tests that both queues must pass, including the ones that kill a worker.
+
+The rest is support: `src/Storage` has the SQL for orders and notifications, `bin/worker.php` builds and runs one worker, `bin/benchmark.php` does one complete run, and `bin/migrate.php` applies the numbered files of `database/migrations`.
 
 ## Results
 
@@ -93,5 +119,5 @@ Limits of the code:
 
 - The benchmark empties its tables, and the tests also drop and recreate them. Run them through `make`, which uses the project's own database, never with the credentials of another one.
 - No queue can make the external call part of the transaction. A worker that dies after sending and before saving sends again.
-- Each RabbitMQ delay needs its own queue, so only known delays are accepted. Since version 4.3, quorum queues also have a built-in delayed retry, but with this protocol the delay can only grow in equal steps.
+- This code uses one RabbitMQ queue for each delay, so only known delays are accepted. Since version 4.4, a quorum queue can hold a message until a given time without extra queues. This code does not use that.
 - By default, RabbitMQ gives up on a message after more than 20 failed deliveries, such as a worker that dies while holding it. The MySQL table has no such limit: a message that always kills its worker would come back forever.
