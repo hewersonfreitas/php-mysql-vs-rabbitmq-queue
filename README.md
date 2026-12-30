@@ -92,4 +92,4 @@ Limits of the code:
 
 - No queue can make the external call part of the transaction. A worker that dies after sending and before saving sends again.
 - Each RabbitMQ delay needs its own queue, so only known delays are accepted. Since version 4.3, quorum queues also have a built-in delayed retry, but with this protocol the delay can only grow in equal steps.
-- By default, RabbitMQ gives up on a message that was returned more than 20 times. The MySQL table has no such limit: a message that always kills its worker would come back forever.
+- By default, RabbitMQ gives up on a message after more than 20 failed deliveries, such as a worker that dies while holding it. The MySQL table has no such limit: a message that always kills its worker would come back forever.

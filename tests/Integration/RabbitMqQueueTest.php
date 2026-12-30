@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use OrderQueue\Queue\QueueInterface;
 use OrderQueue\Queue\RabbitMqQueue;
 use PhpAmqpLib\Connection\AMQPStreamConnection;
+use PhpAmqpLib\Message\AMQPMessage;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class RabbitMqQueueTest extends QueueTestCase
 {
@@ -58,6 +60,27 @@ final class RabbitMqQueueTest extends QueueTestCase
         $this->closeQueue();
         $this->queue = $this->openQueue();
 
+        $this->assertSame(1, $this->waitForMessage()->orderId);
+    }
+
+    #[TestWith(['not json'])]
+    #[TestWith(['"text"'])]
+    #[TestWith(['{}'])]
+    #[TestWith(['{"order_id": "1", "attempt": 1}'])]
+    #[TestWith(['{"order_id": 1, "attempt": "1"}'])]
+    #[TestWith(['{"order_id": 0, "attempt": 1}'])]
+    #[TestWith(['{"order_id": 1, "attempt": 0}'])]
+    #[TestWith(['{"order_id": 1, "attempt": 256}'])]
+    public function testInvalidMessageIsMovedToDeadAndTheNextOneIsDelivered(string $body): void
+    {
+        $this->broker->channel()->basic_publish(new AMQPMessage($body), '', 'orders');
+        $this->waitUntil(function (): bool {
+            $this->assertNull($this->queue->reserve());
+
+            return $this->queue->countDead() === 1;
+        });
+
+        $this->queue->publish([1]);
         $this->assertSame(1, $this->waitForMessage()->orderId);
     }
 }

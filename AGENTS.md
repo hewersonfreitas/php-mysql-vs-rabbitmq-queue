@@ -19,4 +19,4 @@ Read these before changing code. All three apply to every change.
 - Performance numbers are only the measured ones, published with machine, volume, command and limitation.
 - No real customer, employer or company data, names or code. All sample data is fictitious.
 - No secrets in the repository. Local credentials come from environment variables, with an example file.
-- Commit and push only when the owner asks. The repository stays private until the owner approves publishing.
+- Commit and push only when the owner asks.

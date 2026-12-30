@@ -64,9 +64,20 @@ final class RabbitMqQueue implements QueueInterface
             return null;
         }
 
-        $body = json_decode($this->received->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        $body = json_decode($this->received->getBody(), true);
+        $orderId = $body['order_id'] ?? null;
+        $attempt = $body['attempt'] ?? null;
 
-        return new ReservedMessage($this->received->getDeliveryTag(), $body['order_id'], $body['attempt']);
+        // RabbitMQ accepts any text. A message that breaks one worker would come back and break the others too.
+        // 255 is the highest attempt the notifications table can store.
+        if (!is_int($orderId) || !is_int($attempt) || $orderId < 1 || $attempt < 1 || $attempt > 255) {
+            error_log('Invalid message moved to dead, delivery ' . $this->received->getDeliveryTag());
+            $this->channel->basic_nack($this->received->getDeliveryTag());
+
+            return null;
+        }
+
+        return new ReservedMessage($this->received->getDeliveryTag(), $orderId, $attempt);
     }
 
     public function complete(ReservedMessage $message, callable $saveResult): void
